@@ -1,0 +1,90 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TOOLCHAIN: "1.97.0"
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-11-12
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: clippy, rustfmt
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo test --locked --workspace --release
+
+  reproducibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: first
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: second
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-11-12
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - run: cargo build --locked --release --workspace
+        working-directory: first
+      - run: cargo build --locked --release --workspace
+        working-directory: second
+      - run: cmp first/target/release/annulus second/target/release/annulus && cmp first/target/release/annulus-key second/target/release/annulus-key
+
+  package:
+    needs: [verify, reproducibility]
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            exe: .exe
+            name: windows-x86_64
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            exe: ""
+            name: linux-x86_64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-11-12
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: ${{ matrix.target }}
+      - run: cargo build --locked --release --workspace --target ${{ matrix.target }}
+      - run: |
+          mkdir dist
+          for p in annulus annulus-key; do
+            cp "target/${{ matrix.target }}/release/$p${{ matrix.exe }}" dist/
+          done
+          ./dist/annulus --version
+          mkdir "$RUNNER_TEMP/first" && cp dist/annulus* "$RUNNER_TEMP/first/"
+          (cd "$RUNNER_TEMP/first" && ./annulus init && ./annulus run hello.annulus --test-key --simulate)
+          cd dist && sha256sum annulus* > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: annulus-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error

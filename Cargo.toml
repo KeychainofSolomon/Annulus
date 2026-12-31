@@ -1,0 +1,41 @@
+[package]
+name = "annulus"
+version = "0.1.0"
+edition = "2021"
+description = "Runs untrusted agents under a fixed constitution"
+license = "Unlicense"
+publish = false
+
+[lib]
+name = "annulus"
+path = "src/lib.rs"
+
+[[bin]]
+name = "annulus"
+path = "src/main.rs"
+
+[workspace]
+members = ["key"]
+
+[dependencies]
+annulus-key = { path = "key" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+incremental = false
+
+# scrypt is slow unoptimised; keep the tests quick
+[profile.dev.package.annulus-key]
+opt-level = 3
+
+[features]
+testing = []
+
+[dev-dependencies]
+annulus = { path = ".", features = ["testing"] }
+annulus-key = { path = "key", features = ["testing"] }

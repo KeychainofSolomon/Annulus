@@ -1,0 +1,25 @@
+[package]
+name = "annulus-key"
+version = "0.1.0"
+edition = "2021"
+description = "The owner's key for Annulus: two secrets on a USB stick, each locked by a passphrase"
+license = "Unlicense"
+publish = false
+
+[lib]
+name = "annulus_key"
+path = "src/lib.rs"
+
+[[bin]]
+name = "annulus-key"
+path = "src/main.rs"
+
+[dependencies]
+
+[features]
+# admits light work for keys made in tests; never for a real key
+testing = []
+
+[dev-dependencies]
+annulus-key = { path = ".", features = ["testing"] }
+

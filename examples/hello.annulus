@@ -1,0 +1,24 @@
+# What the program may use. Anything not granted here is refused.
+GRANT {
+    file "notes.txt" read;
+    budget 2;
+}
+
+WORKSPACE {
+    PURPOSE "read my notes";
+
+    LET reading = START reader FOR answer;
+    LET proposal = ASK reading("What is on the list?", "notes.txt");
+    IF CHECK proposal == APPROVED {
+        SHOW ANSWER proposal;
+    } ELSE {
+        SHOW "The answer was not approved.";
+    }
+    FINISH reading;
+
+    LET counting = START reader FOR facts;
+    LET size = ASK counting("notes.txt");
+    SHOW CHECK size;
+    SHOW ANSWER size;
+    FINISH counting;
+}
